@@ -30,6 +30,24 @@ jobs:
       - name: Configure port mappings
         run: .github/scripts/dokku.sh ports:set ${{ env.DOKKU_APP }} http:80:3000 https:443:3000
 
+      # Uptime checks and the browser's PWA installability probe do not carry
+      # the login cookie, so the health endpoint and the PWA assets stay public.
+      - name: Bypass health endpoint from login auth
+        run: .github/scripts/dokku.sh login-auth:bypass ${{ env.DOKKU_APP }} --path /health
+
+      - name: Bypass PWA assets from login auth
+        run: |
+          .github/scripts/dokku.sh login-auth:bypass ${{ env.DOKKU_APP }} --path /manifest.json
+          .github/scripts/dokku.sh login-auth:bypass ${{ env.DOKKU_APP }} --path /favicon.ico
+          .github/scripts/dokku.sh login-auth:bypass ${{ env.DOKKU_APP }} --path /favicon.svg
+          .github/scripts/dokku.sh login-auth:bypass ${{ env.DOKKU_APP }} --path /img
+
+      - name: Enable login auth
+        run: .github/scripts/dokku.sh login-auth:enable-form ${{ env.DOKKU_APP }}
+
+      - name: Grant access to group chouchous
+        run: .github/scripts/dokku.sh login-auth:access-set ${{ env.DOKKU_APP }} --group chouchous
+
       - name: Connect to cloudbox network
         run: |
           .github/scripts/dokku.sh network:create cloudbox || true
